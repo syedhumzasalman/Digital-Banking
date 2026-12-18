@@ -30,43 +30,17 @@ without one it falls back to a keyword-based suggestion so the demo always works
 frontend routes, public signup can only create customers, backend validation of every field, proper HTTP status
 codes, upload type / size / count limits with random server-side file names, audit log of every complaint change.
 
-## Running locally
 
-### 1. Backend
-
-```bash
-cd Digital_Bankind_Backend
-npm install
-cp .env.example .env      # then fill in MONGODB_KEY and JWT_KEY at least
-npm run seed:demo         # banks, staff accounts, demo customers and 60 sample complaints
-npm run dev               # http://localhost:5000
-```
-
-Optional settings in `.env`:
-- `EMAIL` / `APP_PASS`: Gmail account for OTP emails. If empty, the OTP is printed in the backend console.
-- `CLOUDINARY_*`: store evidence on Cloudinary. If empty, files are saved in `./uploads` and served by the API.
-- `GEMINI_API_KEY`: real AI suggestions.
-
-Use `npm run seed` instead of `seed:demo` for a clean database with only banks and staff accounts.
-
-### 2. Frontend
-
-```bash
-cd "Digital_Bankind_Frontend/Digital Banking Complaints Repoting System"
-npm install
-cp .env.example .env      # VITE_BASE_URL=http://localhost:5000/api
-npm run dev               # http://localhost:5173
-```
 
 ### Accounts created by the seed script
 
-Password for all of them: `Password@123` (change it with `SEED_PASSWORD` in `.env` before seeding).
+Password for all of them: `Password@123`
 
 | Role | Email |
 |---|---|
 | SBP Admin | `admin@sbp.gov.pk` |
 | Bank Officer | `officer.hbl@bank.pk`, `officer.ubl@bank.pk`, `officer.mcb@bank.pk`, `officer.meezan@bank.pk`, `officer.abl@bank.pk`, `officer.bafl@bank.pk` |
-| Demo Customer (`seed:demo` only) | `customer.hbl@demo.pk`, `customer.mcb@demo.pk`, ... one per bank |
+| Demo Customer | `customer.hbl@demo.pk`, `customer.mcb@demo.pk`, ... one per bank |
 
 New customers can also sign up from the app.
 
@@ -98,10 +72,4 @@ List routes accept `status`, `complaintType`, `category`, `priority`, `bankId` (
 `users`, `banks`, `complaints`, `complaintlogs` (remarks / audit log), `otps`, `counters` (for complaint IDs
 such as `CMP-000123` and `FRD-000124`).
 
-## Deployment
 
-- Database: MongoDB Atlas, put the connection string in `MONGODB_KEY`.
-- Backend: Render or Railway, start command `npm start`, set the `.env` values as environment variables and
-  `CLIENT_URL` to the frontend URL. Use Cloudinary there, because the server disk is not permanent.
-- Frontend: Vercel or Netlify, set `VITE_BASE_URL` to `https://<backend>/api`. Add a rewrite of all paths to
-  `/index.html` so page refreshes work with React Router (already included: `vercel.json` and `public/_redirects`).
