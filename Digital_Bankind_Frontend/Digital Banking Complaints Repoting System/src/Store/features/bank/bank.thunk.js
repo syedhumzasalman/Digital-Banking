@@ -1,17 +1,11 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import axios from "axios";
+import api, { errorMessage } from "../../../api/client";
 
-export const bankThunk = createAsyncThunk("bank/getBanks",
-    async (payload, { rejectWithValue }) => {
-        try {
-            // console.log("payload", payload);
-            const url = import.meta.env.VITE_BASE_URL + "/bank/getBanks";
-            const res = await axios.post(url, payload);
-            // console.log("response", res.data);
-
-            return res.data;
-        } catch (error) {
-            return rejectWithValue(error.message);
-        }
+export const bankThunk = createAsyncThunk("bank/getBanks", async (_, { rejectWithValue }) => {
+    try {
+        const res = await api.get("/bank");
+        return res.data;
+    } catch (error) {
+        return rejectWithValue(errorMessage(error));
     }
-);
+});

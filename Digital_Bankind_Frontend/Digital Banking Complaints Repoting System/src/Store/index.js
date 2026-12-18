@@ -2,7 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { authReducer } from "./features/auth/auth.slice.js";
 import { bankReducer } from "./features/bank/bank.slice.js";
 import { otpReducer } from "./features/auth/otp.slice.js";
-import { complaintReducer } from "./features/complaints/complaint.Slice.js";
+import { complaintReducer } from "./features/complaints/complaint.slice.js";
 
 import { persistStore, persistReducer, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER } from "redux-persist";
 import storage from "redux-persist/lib/storage";

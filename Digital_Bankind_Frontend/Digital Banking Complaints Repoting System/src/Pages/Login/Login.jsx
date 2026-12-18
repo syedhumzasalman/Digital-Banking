@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useForm } from "react-hook-form";
 import Swal from "sweetalert2";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,51 +19,32 @@ const Login = () => {
   const onSubmit = async (data) => {
     try {
       const response = await dispatch(loginThunk(data)).unwrap();
-      // console.log(response);
 
-      if (response.message === "user successfully login!") {
-
-        if (response.data.isVerify === false) {
-          navigate("/verifiOTP", {
-            state: { email: data.email },
-          });
-          return;
-        }
-
-        // if (response.token) {
-        //   localStorage.setItem("token", response.token);
-        //   localStorage.setItem("role", response.data.role);
-        //   // localStorage.setItem("fullname", response.data.fullname);
-        //   // localStorage.setItem("_id", response.data._id);
-        //   // localStorage.setItem("email", response.data.email);
-        //   // localStorage.setItem("bankId", response.data.bankId);
-        //   // localStorage.setItem("createdAt", response.data.createdAt);
-        //   // localStorage.setItem("updatedAt", response.data.updatedAt);
-        // }
-
-
-        Swal.fire({
-          icon: "success",
-          title: "Login Successful 🎉",
-          text: `Welcome back! ${response.data.fullname}`,
-          confirmButtonColor: "#22c55e",
-        }).then(() => {
-          navigate("/dashboard");
-        });
-      } else {
-        Swal.fire({
-          icon: "error",
-          title: response.message,
-          confirmButtonColor: "#ef4444",
-        });
-      }
+      Swal.fire({
+        icon: "success",
+        title: "Login Successful 🎉",
+        text: `Welcome back, ${response.data.fullname}`,
+        timer: 1500,
+        showConfirmButton: false,
+      });
+      navigate("/dashboard", { replace: true });
     } catch (error) {
-      console.log(error.message);
+      // Account exists but the email OTP was never verified
+      if (error?.code === "EMAIL_NOT_VERIFIED") {
+        Swal.fire({
+          icon: "info",
+          title: "Verify your email",
+          text: "Enter the OTP sent to your email to activate your account.",
+          confirmButtonColor: "#4f46e5",
+        });
+        navigate("/verifiOTP", { state: { email: error.data?.email || data.email } });
+        return;
+      }
 
       Swal.fire({
         icon: "error",
         title: "Login Failed",
-        text: "Invalid credentials or something went wrong. Please try again!",
+        text: error?.message || "Invalid credentials or something went wrong. Please try again!",
         confirmButtonColor: "#ef4444",
       });
     }

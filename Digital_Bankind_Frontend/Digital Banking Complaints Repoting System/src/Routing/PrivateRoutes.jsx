@@ -1,23 +1,15 @@
 import React from 'react'
+import { useSelector } from 'react-redux'
 import { Navigate, Outlet } from 'react-router-dom'
 
-const PrivateRoutes = () => {
+// Requires a logged-in user. With `roles`, also requires one of those roles.
+const PrivateRoutes = ({ roles }) => {
+    const { token, user } = useSelector((state) => state.auth)
 
-    const persistAuth = localStorage.getItem("persist:auth");
-    let token = null;
+    if (!token) return <Navigate to="/login" replace />
+    if (roles && !roles.includes(user?.role)) return <Navigate to="/dashboard" replace />
 
-    if (persistAuth) {
-        try {
-            const authObj = JSON.parse(persistAuth);
-            if (authObj.token) {
-                token = JSON.parse(authObj.token);
-            }
-        } catch (err) {
-            console.error("Token parse error", err);
-        }
-    }
-
-    return token ? <Outlet /> : <Navigate to="/" replace />;
+    return <Outlet />
 }
 
 export default PrivateRoutes
