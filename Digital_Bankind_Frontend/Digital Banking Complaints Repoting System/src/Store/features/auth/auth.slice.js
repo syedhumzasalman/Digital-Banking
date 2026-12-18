@@ -1,33 +1,35 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { loginThunk, signupThunk } from "./auth.thunk.js";
 
+const initialState = {
+    loading: false,
+    error: null,
+    user: null,
+    token: "",
+};
+
 const authSlice = createSlice({
     name: "auth",
-    initialState: {
-        loading: false,
-        error: null,
-        user: null,
-        token: "",
+    initialState,
+    reducers: {
+        logout: () => initialState,
     },
-    reducers: {},
     extraReducers: (builder) => {
-        // Signup Thunk
-        builder.addCase(signupThunk.pending, (state, { payload }) => {
+        // Signup only creates the account; the user logs in after verifying the OTP.
+        builder.addCase(signupThunk.pending, (state) => {
             state.loading = true;
         });
-        builder.addCase(signupThunk.fulfilled, (state, { payload }) => {
+        builder.addCase(signupThunk.fulfilled, (state) => {
             state.loading = false;
-            state.user = payload.data;
-            state.token = payload.token;
         });
         builder.addCase(signupThunk.rejected, (state, { payload }) => {
             state.loading = false;
+            state.error = payload?.message;
         });
 
-
-        // Login Thunk
-        builder.addCase(loginThunk.pending, (state, { payload }) => {
+        builder.addCase(loginThunk.pending, (state) => {
             state.loading = true;
+            state.error = null;
         });
         builder.addCase(loginThunk.fulfilled, (state, { payload }) => {
             state.loading = false;
@@ -36,14 +38,10 @@ const authSlice = createSlice({
         });
         builder.addCase(loginThunk.rejected, (state, { payload }) => {
             state.loading = false;
+            state.error = payload?.message;
         });
     },
 });
 
-const { reducer, actions } = authSlice;
-
-const authReducer = reducer;
-
-const { } = actions;
-
-export { authReducer };
+export const { logout } = authSlice.actions;
+export const authReducer = authSlice.reducer;

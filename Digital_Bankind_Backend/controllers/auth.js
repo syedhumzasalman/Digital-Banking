@@ -1,244 +1,131 @@
-import express from "express"
 import bcryptjs from "bcryptjs"
-import UserModel from "../Models/userSchema.js"
 import jwt from "jsonwebtoken";
-import { v4 as uuidv4 } from 'uuid';
+import { randomInt } from "crypto";
+import UserModel from "../Models/userSchema.js"
+import BankModel from "../Models/bankSchema.js";
 import OTPModel from "../Models/otpSchema.js";
 import { sentEmail } from "../Utilities/nodemailer.js";
+import { EMAIL_REGEX, badRequest, isNonEmptyString, isValidObjectId } from "../Utilities/validation.js";
 
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+const generateOtp = () => String(randomInt(100000, 1000000));
+
+const signToken = (user) =>
+  jwt.sign({ _id: user._id, role: user.role }, process.env.JWT_KEY, {
+    expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+  });
+
+const issueOtp = async (user) => {
+  const otp = generateOtp();
+  await OTPModel.create({ otp, email: user.email });
+  await sentEmail({ email: user.email, name: user.fullname, otp });
+};
+
+// Public signup is for customers only. Bank officers and SBP admins are created by the seed script.
 export const SignupController = async (request, response) => {
-  try {
-    // Extract body form request ****
-    const body = request.body
-    // Generate OPT from UUID ****
-    const otp = uuidv4().slice(0, 6)
+  const { fullname, email, password, bankId } = request.body || {};
 
-    // Checking if email email already Exist ****
-    const emailExist = await UserModel.findOne({ email: body.email })
-
-    // if email already Exist Return **** 
-    if (emailExist) {
-      return response.status(409).json({
-        message: "Email Address Already Exist",
-        status: false,
-        data: null
-      })
-    }
-
-    // Extract password from body ****
-    const userPassword = body.password
-
-    // if password length is less than 6 word Return ****
-    if (userPassword.length < 6) {
-      return response.status(400).json({
-        message: "Password must be at least 6 characters long",
-        status: false,
-        data: null
-      })
-    }
-
-    // Hashpassword using bcrypt ****
-    const hashPassword = await bcryptjs.hash(userPassword, 10)
-    // putting the hashed password into my object ****
-    const obj = { ...body, password: hashPassword }
-
-    // creating a user collection in MongoDB ****
-    const userResponse = await UserModel.create(obj)
-    // console.log('userResponse', userResponse);
-
-
-    // sent verification email ****
-    sentEmail({ email: body.email, name: body.fullname, otp: otp })
-    // console.log(otp);
-
-
-    // create otpObj to store in database ****
-    const otpObj = {
-      otp,
-      email: body.email
-    }
-
-    // creating a otp collection in MongoDB ****
-    await OTPModel.create(otpObj)
-
-    // if all good user created Successfully ****
-    response.status(201).json({
-      message: "User Created Successfully",
-      status: true,
-    })
-
-  } catch (error) {
-    // console.log(error.message);
-    const firstError = error?.errors ? Object.values(error.errors)[0].message : error.message;
-    response.status(500).json({
-      message: firstError || "Some thing went Wrong",
-      status: false,
-      data: null
-    })
+  if (!isNonEmptyString(fullname) || !isNonEmptyString(email) || !isNonEmptyString(password) || !bankId) {
+    return badRequest(response, "Full name, email, password and bank are required");
   }
+  if (!EMAIL_REGEX.test(email)) return badRequest(response, "Invalid email format");
+  if (password.length < 6) return badRequest(response, "Password must be at least 6 characters long");
+  if (!isValidObjectId(bankId) || !(await BankModel.exists({ _id: bankId }))) {
+    return badRequest(response, "Please select a valid bank");
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (await UserModel.exists({ email: normalizedEmail })) {
+    return response.status(409).json({ message: "Email Address Already Exist", status: false, data: null });
+  }
+
+  const user = await UserModel.create({
+    fullname: fullname.trim(),
+    email: normalizedEmail,
+    password: await bcryptjs.hash(password, 10),
+    bankId,
+    role: "customer", // never taken from the request body
+  });
+
+  await issueOtp(user);
+
+  response.status(201).json({ message: "User Created Successfully", status: true, data: null });
 }
 
-
 export const LoginController = async (request, response) => {
-  try {
-    const { email, password } = request.body;
+  const { email, password } = request.body || {};
 
-    if (!email || !password) {
-      return response.status(400).json({
-        message: "required field are missing",
-        status: false,
-      });
-    }
+  if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
+    return badRequest(response, "Email and password are required");
+  }
 
-    const userExist = await UserModel.findOne({ email }).lean();
-    if (!userExist) {
-      return response.status(400).json({
-        message: "invalid email or password!",
-        status: false,
-      });
-    }
+  const user = await UserModel.findOne({ email: email.trim().toLowerCase() }).lean();
+  if (!user || !(await bcryptjs.compare(password, user.password))) {
+    return response.status(401).json({ message: "Invalid email or password!", status: false });
+  }
 
-    const comparePass = await bcryptjs.compare(password, userExist.password);
-    // console.log("hashPassword", comparePass);
-
-    if (!comparePass) {
-      return response.status(400).json({
-        message: "Invalid email or password!",
-        status: false,
-      });
-    }
-    // console.log("userExist", userExist);
-
-    delete userExist["password"];
-    const token = jwt.sign({ _id: userExist._id }, process.env.JWT_KEY);
-
-    return response.status(201).json({
-      message: "user successfully login!",
-      status: true,
-      data: userExist,
-      token,
-    });
-  } catch (error) {
-    response.status(500).json({
-      message: error.message,
+  if (!user.isVerify) {
+    return response.status(403).json({
+      message: "Please verify your email before logging in",
+      code: "EMAIL_NOT_VERIFIED",
       status: false,
-      data: null,
+      data: { email: user.email },
     });
   }
+
+  delete user.password;
+
+  return response.status(200).json({
+    message: "user successfully login!",
+    status: true,
+    data: user,
+    token: signToken(user),
+  });
 }
 
 export const verifyOtpController = async (request, response) => {
-  try {
+  const { email, otp } = request.body || {};
 
-    const { email, otp } = request.body
-
-    if (!email || !otp) {
-      return response.json({
-        message: "Required Field are missing",
-        status: false,
-        data: null
-      })
-    }
-
-    const isExist = await OTPModel.findOne({ email, isUsed: false }).sort({ createdAt: -1 })
-
-    // console.log("isExist", isExist);
-
-
-    if (!isExist) {
-      return response.json({
-        message: "Invalid OTP",
-        status: false,
-        data: null
-      })
-    }
-
-    if (isExist.otp !== otp) {
-      return response.json({
-        message: "Invalid OTP",
-        status: false,
-        data: null
-      })
-    }
-
-    await OTPModel.findByIdAndUpdate(isExist._id, { isUsed: true })
-    await UserModel.findOneAndUpdate({ email }, { isVerify: true })
-
-
-    response.status(201).json({
-      message: "OTP Verify Successfully",
-      status: true,
-      data: null
-    })
-
-
-  } catch (error) {
-    const firstError = error?.errors ? Object.values(error.errors)[0].message : error.message;
-    response.json({
-      message: firstError || "Some thing went Wrong",
-      status: false,
-      data: null
-    })
+  if (!isNonEmptyString(email) || !isNonEmptyString(otp)) {
+    return badRequest(response, "Email and OTP are required");
   }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const latest = await OTPModel.findOne({ email: normalizedEmail, isUsed: false }).sort({ createdAt: -1 });
+
+  if (!latest || latest.otp !== otp.trim()) return badRequest(response, "Invalid OTP");
+  if (Date.now() - latest.createdAt.getTime() > OTP_TTL_MS) {
+    return badRequest(response, "OTP has expired, please request a new one");
+  }
+
+  await OTPModel.updateMany({ email: normalizedEmail }, { isUsed: true });
+  await UserModel.findOneAndUpdate({ email: normalizedEmail }, { isVerify: true });
+
+  response.status(200).json({ message: "OTP Verify Successfully", status: true, data: null });
 }
 
 export const resetOtpController = async (request, response) => {
-  try {
+  const { email } = request.body || {};
 
-    const { email } = request.body
+  if (!isNonEmptyString(email)) return badRequest(response, "Email is required");
 
-    if (!email) {
-      return response.json({
-        message: "Required Field are missing",
-        status: false,
-        data: null
-      })
-    }
-
-    const findUser = await UserModel.findOne({ email })
-    // console.log('findUser', findUser);
-    if (!findUser) {
-      response.json({
-        message: "User Not Found",
-        status: false,
-        data: null
-      })
-    }
-    // console.log("findUser", findUser);
-
-
-    // Generate OPT from UUID ****
-    const otp = uuidv4().slice(0, 6)
-    // console.log(otp);
-
-
-    // sent verification email ****
-    sentEmail({ email: findUser.email, name: findUser.firstName, otp: otp })
-
-    // create otpObj to store in database ****
-    const otpObj = {
-      otp,
-      email: findUser.email
-    }
-
-    // creating a otp collection in MongoDB ****
-    await OTPModel.create(otpObj)
-
-
-
-    response.json({
-      message: "OTP Resent Successfully",
-      status: true,
-      data: null
-    })
-
-
-  } catch (error) {
-    const firstError = error?.errors ? Object.values(error.errors)[0].message : error.message;
-    response.json({
-      message: firstError || "Some thing went Wrong",
-      status: false,
-      data: null
-    })
+  const user = await UserModel.findOne({ email: email.trim().toLowerCase() });
+  if (!user) {
+    return response.status(404).json({ message: "User Not Found", status: false, data: null });
   }
+  if (user.isVerify) return badRequest(response, "Account is already verified");
+
+  await issueOtp(user);
+
+  response.status(200).json({ message: "OTP Resent Successfully", status: true, data: null });
+}
+
+// Returns the logged-in user (used by the frontend to refresh the profile).
+export const MeController = async (request, response) => {
+  const user = await UserModel.findById(request.user._id)
+    .select("-password")
+    .populate("bankId", "bankName bankCode")
+    .lean();
+  response.status(200).json({ message: "User fetched", status: true, data: user });
 }

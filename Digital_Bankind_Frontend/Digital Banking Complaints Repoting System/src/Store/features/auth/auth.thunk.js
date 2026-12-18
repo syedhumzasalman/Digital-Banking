@@ -1,34 +1,27 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import axios from "axios";
+import api, { errorMessage } from "../../../api/client";
 
-export const signupThunk = createAsyncThunk( "auth/signup",
-    async (payload, { rejectWithValue }) => {
-        try {
-            // console.log("payload", payload);
-            const url = import.meta.env.VITE_BASE_URL + "/auth/signup";
-            const res = await axios.post(url, payload);
-            // console.log("response", res);
+// Rejected values are always { message, code?, data? } so pages can show the server message.
+const toRejection = (error) => ({
+    message: errorMessage(error),
+    code: error?.response?.data?.code,
+    data: error?.response?.data?.data,
+});
 
-            return res.data;
-        } catch (error) {
-            return rejectWithValue(error.message);
-        }
+export const signupThunk = createAsyncThunk("auth/signup", async (payload, { rejectWithValue }) => {
+    try {
+        const res = await api.post("/auth/signup", payload);
+        return res.data;
+    } catch (error) {
+        return rejectWithValue(toRejection(error));
     }
-);
+});
 
-
-
-export const loginThunk = createAsyncThunk( "auth/login",
-    async (payload, { rejectWithValue }) => {
-        try {
-            // console.log("payload", payload);
-            const url = import.meta.env.VITE_BASE_URL + "/auth/login";
-            const res = await axios.post(url, payload);
-            // console.log("response", res);
-
-            return res.data;
-        } catch (error) {
-            return rejectWithValue(error.message);
-        }
+export const loginThunk = createAsyncThunk("auth/login", async (payload, { rejectWithValue }) => {
+    try {
+        const res = await api.post("/auth/login", payload);
+        return res.data;
+    } catch (error) {
+        return rejectWithValue(toRejection(error));
     }
-);
+});

@@ -64,7 +64,7 @@ const OTPVerification = () => {
       Swal.fire({
         icon: "error",
         title: "Verification Failed",
-        text: error?.message || "Invalid or expired OTP",
+        text: (typeof error === "string" ? error : error?.message) || "Invalid or expired OTP",
         confirmButtonColor: "#ef4444",
       });
     }
@@ -96,7 +96,7 @@ const OTPVerification = () => {
       Swal.fire({
         icon: "error",
         title: "Failed to resend OTP",
-        text: error?.message || "Please try again later",
+        text: (typeof error === "string" ? error : error?.message) || "Please try again later",
         confirmButtonColor: "#ef4444",
       });
     }

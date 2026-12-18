@@ -19,6 +19,7 @@
     "react-hook-form": "^7.69.0",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.11.0",
+    "recharts": "^3.11.3",
     "redux": "^5.0.1",
     "redux-persist": "^6.0.0",
     "sweetalert2": "^11.26.17",

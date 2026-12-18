@@ -15,10 +15,8 @@ const bankSlice = createSlice({
                 state.loading = true;
             })
             .addCase(bankThunk.fulfilled, (state, action) => {
-                // console.log(action.payload);
-
                 state.loading = false;
-                state.banks = action?.payload?.data
+                state.banks = action?.payload?.data || [];
             })
             .addCase(bankThunk.rejected, (state, action) => {
                 state.loading = false;
@@ -27,11 +25,4 @@ const bankSlice = createSlice({
     },
 });
 
-
-const { reducer, actions } = bankSlice;
-
-const bankReducer = reducer;
-
-const { } = actions;
-
-export { bankReducer };
+export const bankReducer = bankSlice.reducer;

@@ -101,15 +101,15 @@ const Signup = () => {
               <select
                 {...register("bankId", { required: "Please select your bank" })}
                 disabled={loadingBanks}
-                className={`w-full rounded-2xl px-4 py-3 border ${errors.bank ? "border-red-500" : "border-gray-300"
+                className={`w-full rounded-2xl px-4 py-3 border ${errors.bankId ? "border-red-500" : "border-gray-300"
                   } ${loadingBanks ? "bg-gray-100 cursor-not-allowed" : ""}`}
               >
                 <option value="">
                   {loadingBanks ? "Loading banks..." : "Select Your Bank"}
                 </option>
 
-                {banks?.data && banks?.data?.length > 0 ? (
-                  banks?.data.map((bank) => (
+                {banks?.length > 0 ? (
+                  banks.map((bank) => (
                     <option key={bank?._id} value={bank?._id}>
                   {bank?.bankName}
                 </option>
@@ -119,9 +119,9 @@ const Signup = () => {
                 )}
               </select>
 
-              {errors.bank && (
+              {errors.bankId && (
                 <p className="text-red-500 text-sm mt-1">
-                  {errors.bank.message}
+                  {errors.bankId.message}
                 </p>
               )}
             </div>

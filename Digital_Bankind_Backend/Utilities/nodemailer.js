@@ -3,16 +3,15 @@ import { emailTemplate } from "./emailtemp.js";
 import dotenv from "dotenv"
 dotenv.config()
 
-
+// Sends the OTP email. Never throws: a failed email must not crash the server.
+// Without EMAIL / APP_PASS in .env (local development) the OTP is printed to the console instead.
 export const sentEmail = async ({ email, name, otp }) => {
+    if (!process.env.EMAIL || !process.env.APP_PASS) {
+        console.log(`[DEV] Email not configured. OTP for ${email}: ${otp}`);
+        return false;
+    }
+
     try {
-
-        // console.log("email", process.env.EMAIL);
-        // console.log("APP_PASS", process.env.APP_PASS);
-        // console.log("email", email);
-
-
-
         const transporter = nodemailer.createTransport({
             service: "Gmail",
             host: "smtp.gmail.com",
@@ -24,19 +23,15 @@ export const sentEmail = async ({ email, name, otp }) => {
             },
         });
 
-
-        const mailOptions = {
+        await transporter.sendMail({
             from: process.env.EMAIL,
             to: email,
             subject: "Please Verify your Account",
-            html: emailTemplate({ otp: otp, name: name }),
-        };
-
-        await transporter.sendMail(mailOptions);
+            html: emailTemplate({ otp, name }),
+        });
         return true;
-
     } catch (error) {
         console.error("Email Error:", error.message);
-        throw new Error("Email sending failed");
+        return false;
     }
 }
